@@ -24,6 +24,7 @@ import {
   Code2,
   RefreshCw,
   MoreVertical,
+  Pencil,
 } from "lucide-react";
 import { FilePreview } from "./FilePreview";
 
@@ -287,6 +288,10 @@ export function FileBrowser({ workspace, path, onNavigate, viewMode = "list" }: 
   const [newFileName, setNewFileName] = useState("");
   const [showNewFile, setShowNewFile] = useState(false);
   const [actionMenu, setActionMenu] = useState<string | null>(null);
+  const [renameTarget, setRenameTarget] = useState<FileEntry | null>(null);
+  const [renameValue, setRenameValue] = useState("");
+  const [renaming, setRenaming] = useState(false);
+  const [renameError, setRenameError] = useState<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   const loadItems = useCallback(() => {
@@ -375,6 +380,52 @@ export function FileBrowser({ workspace, path, onNavigate, viewMode = "list" }: 
       alert("Delete failed");
     } finally {
       setConfirmDelete(null);
+    }
+  };
+
+  // Rename folder
+  const openRename = (item: FileEntry) => {
+    setRenameTarget(item);
+    setRenameValue(item.name);
+    setRenameError(null);
+  };
+
+  const closeRename = () => {
+    if (renaming) return;
+    setRenameTarget(null);
+    setRenameError(null);
+  };
+
+  const handleRename = async () => {
+    if (!renameTarget) return;
+    const nextName = renameValue.trim();
+    if (!nextName || nextName === renameTarget.name) {
+      closeRename();
+      return;
+    }
+    setRenaming(true);
+    setRenameError(null);
+    try {
+      const res = await fetch("/api/files/rename", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          workspace,
+          path: path ? `${path}/${renameTarget.name}` : renameTarget.name,
+          newName: nextName,
+        }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        setRenameError(data.error || "Rename failed");
+        return;
+      }
+      setRenameTarget(null);
+      loadItems();
+    } catch {
+      setRenameError("Rename failed");
+    } finally {
+      setRenaming(false);
     }
   };
 
@@ -646,6 +697,15 @@ export function FileBrowser({ workspace, path, onNavigate, viewMode = "list" }: 
                         <Download className="w-3.5 h-3.5" />
                       </button>
                     )}
+                    {item.type === "folder" && (
+                      <button
+                        onClick={(e) => { e.stopPropagation(); openRename(item); }}
+                        title="Rename folder"
+                        style={{ padding: "0.25rem", borderRadius: "0.25rem", background: "none", border: "none", cursor: "pointer", color: "var(--text-muted)" }}
+                      >
+                        <Pencil className="w-3.5 h-3.5" />
+                      </button>
+                    )}
                     <button
                       onClick={(e) => { e.stopPropagation(); setConfirmDelete(item); }}
                       title="Delete"
@@ -698,6 +758,15 @@ export function FileBrowser({ workspace, path, onNavigate, viewMode = "list" }: 
                         <Download className="w-3 h-3" />
                       </button>
                     )}
+                    {item.type === "folder" && (
+                      <button
+                        onClick={(e) => { e.stopPropagation(); openRename(item); }}
+                        title="Rename folder"
+                        style={{ padding: "0.2rem", borderRadius: "0.25rem", background: "var(--card-elevated)", border: "none", cursor: "pointer", color: "var(--text-muted)" }}
+                      >
+                        <Pencil className="w-3 h-3" />
+                      </button>
+                    )}
                     <button
                       onClick={(e) => { e.stopPropagation(); setConfirmDelete(item); }}
                       style={{ padding: "0.2rem", borderRadius: "0.25rem", background: "var(--card-elevated)", border: "none", cursor: "pointer", color: "var(--text-muted)" }}
@@ -744,6 +813,69 @@ export function FileBrowser({ workspace, path, onNavigate, viewMode = "list" }: 
                 style={{ padding: "0.5rem 1rem", borderRadius: "0.5rem", background: "var(--error, #ef4444)", color: "#fff", border: "none", cursor: "pointer", fontWeight: 600 }}
               >
                 Delete
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Rename Folder Modal */}
+      {renameTarget && (
+        <div
+          onClick={closeRename}
+          style={{
+            position: "fixed", inset: 0, zIndex: 999,
+            backgroundColor: "rgba(0,0,0,0.7)",
+            display: "flex", alignItems: "center", justifyContent: "center",
+          }}
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            style={{
+              backgroundColor: "var(--card)", borderRadius: "1rem",
+              padding: "2rem", maxWidth: "440px", width: "90%",
+              border: "1px solid var(--border)",
+            }}
+          >
+            <h3 style={{ color: "var(--text-primary)", marginBottom: "0.75rem", fontSize: "1.1rem", fontWeight: 600 }}>
+              폴더 이름 변경
+            </h3>
+            <input
+              autoFocus
+              value={renameValue}
+              onChange={(e) => setRenameValue(e.target.value)}
+              onFocus={(e) => e.currentTarget.select()}
+              onKeyDown={(e) => {
+                if (e.key === "Enter" && !e.nativeEvent.isComposing) handleRename();
+                if (e.key === "Escape") closeRename();
+              }}
+              disabled={renaming}
+              style={{
+                width: "100%", padding: "0.5rem 0.75rem", borderRadius: "0.5rem",
+                border: "1px solid var(--border)", background: "var(--background)",
+                color: "var(--text-primary)", fontSize: "0.9rem", outline: "none",
+              }}
+            />
+            <p style={{ color: "var(--text-muted)", marginTop: "0.5rem", fontSize: "0.75rem" }}>
+              이 폴더 경로를 참조하는 스크립트·cron·심링크는 자동으로 바뀌지 않습니다.
+            </p>
+            {renameError && (
+              <p style={{ color: "var(--error, #ef4444)", marginTop: "0.5rem", fontSize: "0.8rem" }}>{renameError}</p>
+            )}
+            <div style={{ display: "flex", gap: "0.75rem", justifyContent: "flex-end", marginTop: "1.25rem" }}>
+              <button
+                onClick={closeRename}
+                disabled={renaming}
+                style={{ padding: "0.5rem 1rem", borderRadius: "0.5rem", background: "var(--card-elevated)", color: "var(--text-secondary)", border: "none", cursor: "pointer" }}
+              >
+                Cancel
+              </button>
+              <button
+                onClick={handleRename}
+                disabled={renaming || !renameValue.trim()}
+                style={{ padding: "0.5rem 1rem", borderRadius: "0.5rem", background: "var(--accent)", color: "#000", border: "none", cursor: renaming ? "not-allowed" : "pointer", fontWeight: 600, opacity: renaming ? 0.7 : 1 }}
+              >
+                {renaming ? "Renaming..." : "Rename"}
               </button>
             </div>
           </div>
