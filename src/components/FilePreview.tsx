@@ -15,6 +15,8 @@ interface FilePreviewProps {
   workspace: string;
   path: string;
   name: string;
+  /** Absolute path shown under the file name; falls back to the workspace-relative path. */
+  fullPath?: string;
   onClose: () => void;
 }
 
@@ -125,7 +127,7 @@ function renderMarkdown(text: string): string {
   );
 }
 
-export function FilePreview({ workspace, path, name, onClose }: FilePreviewProps) {
+export function FilePreview({ workspace, path, name, fullPath, onClose }: FilePreviewProps) {
   const [content, setContent] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -192,17 +194,25 @@ export function FilePreview({ workspace, path, name, onClose }: FilePreviewProps
           className="flex items-center justify-between px-6 py-4"
           style={{ borderBottom: "1px solid var(--border)" }}
         >
-          <div className="flex items-center gap-3">
+          <div className="flex items-center gap-3" style={{ minWidth: 0 }}>
             <FileText
               className="w-5 h-5"
-              style={{ color: "var(--text-secondary)" }}
+              style={{ color: "var(--text-secondary)", flexShrink: 0 }}
             />
-            <span
-              className="font-medium"
-              style={{ color: "var(--text-primary)" }}
-            >
-              {name}
-            </span>
+            <div style={{ minWidth: 0, display: "flex", flexDirection: "column", gap: "0.125rem" }}>
+              <span
+                className="font-medium"
+                style={{ color: "var(--text-primary)" }}
+              >
+                {name}
+              </span>
+              <span
+                title={fullPath || path}
+                style={{ color: "var(--text-muted)", fontFamily: "monospace", fontSize: "0.72rem", wordBreak: "break-all", userSelect: "all" }}
+              >
+                {fullPath || path}
+              </span>
+            </div>
             <span
               className="text-xs px-2 py-1 rounded"
               style={{

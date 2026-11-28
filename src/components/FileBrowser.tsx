@@ -25,6 +25,7 @@ import {
   RefreshCw,
   MoreVertical,
   Pencil,
+  Search,
 } from "lucide-react";
 import { FilePreview } from "./FilePreview";
 
@@ -43,6 +44,52 @@ interface FileBrowserProps {
   path: string;
   onNavigate: (path: string) => void;
   viewMode?: "grid" | "list";
+  /** Absolute path of the workspace root, used to show each file's full path. */
+  rootPath?: string;
+}
+
+interface SearchHit {
+  path: string; // relative to workspace root
+  name: string;
+  type: "file" | "folder";
+  nameMatch: boolean;
+  matches: { line: number; text: string }[];
+}
+
+interface SearchResponse {
+  query: string;
+  mode: "name" | "content";
+  results: SearchHit[];
+  truncated: boolean;
+  timedOut: boolean;
+  limit: number;
+}
+
+/** Wrap case-insensitive occurrences of `query` in <mark>. */
+function highlight(text: string, query: string) {
+  if (!query) return text;
+  const lower = text.toLowerCase();
+  const needle = query.toLowerCase();
+  const parts: React.ReactNode[] = [];
+  let from = 0;
+  let idx = lower.indexOf(needle);
+  while (idx >= 0) {
+    if (idx > from) parts.push(text.slice(from, idx));
+    parts.push(
+      <mark key={idx} style={{ background: "rgba(245,158,11,0.35)", color: "inherit", borderRadius: "2px" }}>
+        {text.slice(idx, idx + needle.length)}
+      </mark>,
+    );
+    from = idx + needle.length;
+    idx = lower.indexOf(needle, from);
+  }
+  if (from < text.length) parts.push(text.slice(from));
+  return parts;
+}
+
+function joinFullPath(rootPath: string | undefined, relPath: string): string | undefined {
+  if (!rootPath) return undefined;
+  return `${rootPath.replace(/\/+$/, "")}/${relPath}`;
 }
 
 function getFileIcon(name: string, type: string) {
@@ -92,21 +139,54 @@ function isEditable(name: string): boolean {
   return editableExts.includes(ext) || !name.includes(".");
 }
 
+function isTranslatable(name: string): boolean {
+  const ext = name.split(".").pop()?.toLowerCase() || "";
+  return ["md", "mdx", "txt"].includes(ext);
+}
+
 // ─── Monaco Editor Modal ───────────────────────────────────────────────────────
 interface EditorModalProps {
   workspace: string;
   filePath: string;
   fileName: string;
+  fullPath?: string;
   onClose: () => void;
 }
 
-function EditorModal({ workspace, filePath, fileName, onClose }: EditorModalProps) {
+function EditorModal({ workspace, filePath, fileName, fullPath, onClose }: EditorModalProps) {
   const [content, setContent] = useState<string>("");
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [viewMode, setViewMode] = useState<"edit" | "preview">("edit");
+  const [lang, setLang] = useState<"en" | "ko">("en");
+  const [translation, setTranslation] = useState<{ source: string; text: string } | null>(null);
+  const [translating, setTranslating] = useState(false);
+  const [translateError, setTranslateError] = useState<string | null>(null);
+  const canTranslate = isTranslatable(fileName);
+
+  const showKorean = async () => {
+    setLang("ko");
+    setTranslateError(null);
+    if (translation?.source === content) return;
+    setTranslating(true);
+    try {
+      const res = await fetch("/api/files/translate", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ workspace, path: filePath, content }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.error || "Translation failed");
+      setTranslation({ source: content, text: data.translation });
+    } catch (e) {
+      setTranslateError(e instanceof Error ? e.message : "Translation failed");
+      setLang("en");
+    } finally {
+      setTranslating(false);
+    }
+  };
 
   useEffect(() => {
     setLoading(true);
@@ -177,9 +257,17 @@ function EditorModal({ workspace, filePath, fileName, onClose }: EditorModalProp
           flexShrink: 0,
         }}>
           <FileCode className="w-5 h-5" style={{ color: "var(--accent)" }} />
-          <span style={{ color: "var(--text-primary)", fontFamily: "monospace", fontSize: "0.9rem", flex: 1 }}>
-            {fileName}
-          </span>
+          <div style={{ flex: 1, minWidth: 0, display: "flex", flexDirection: "column", gap: "0.125rem" }}>
+            <span style={{ color: "var(--text-primary)", fontFamily: "monospace", fontSize: "0.9rem" }}>
+              {fileName}
+            </span>
+            <span
+              title={fullPath || filePath}
+              style={{ color: "var(--text-muted)", fontFamily: "monospace", fontSize: "0.72rem", wordBreak: "break-all", userSelect: "all" }}
+            >
+              {fullPath || filePath}
+            </span>
+          </div>
 
           {/* View mode toggle */}
           <div style={{ display: "flex", gap: "0.25rem" }}>
@@ -207,6 +295,38 @@ function EditorModal({ workspace, filePath, fileName, onClose }: EditorModalProp
             </button>
           </div>
 
+          {/* 한/영 toggle (preview only) */}
+          {viewMode === "preview" && canTranslate && (
+            <div style={{ display: "flex", gap: "0.25rem" }} title="영어 문서를 한국어로 번역해서 봅니다 (OpenRouter로 전송)">
+              <button
+                onClick={() => setLang("en")}
+                disabled={translating}
+                style={{
+                  padding: "0.375rem 0.6rem", borderRadius: "0.375rem", fontSize: "0.75rem",
+                  backgroundColor: lang === "en" ? "var(--accent)" : "var(--card-elevated)",
+                  color: lang === "en" ? "#000" : "var(--text-secondary)",
+                  border: "none", cursor: translating ? "not-allowed" : "pointer",
+                }}
+              >
+                영
+              </button>
+              <button
+                onClick={showKorean}
+                disabled={translating}
+                style={{
+                  padding: "0.375rem 0.6rem", borderRadius: "0.375rem", fontSize: "0.75rem",
+                  backgroundColor: lang === "ko" ? "var(--accent)" : "var(--card-elevated)",
+                  color: lang === "ko" ? "#000" : "var(--text-secondary)",
+                  border: "none", cursor: translating ? "not-allowed" : "pointer",
+                  display: "flex", alignItems: "center", gap: "0.25rem",
+                }}
+              >
+                {translating && <Loader2 className="w-3 h-3 animate-spin" />}
+                한
+              </button>
+            </div>
+          )}
+
           <button
             onClick={handleSave}
             disabled={saving}
@@ -231,9 +351,16 @@ function EditorModal({ workspace, filePath, fileName, onClose }: EditorModalProp
         </div>
 
         {/* Error bar */}
-        {error && (
+        {(error || translateError) && (
           <div style={{ padding: "0.5rem 1rem", backgroundColor: "rgba(239,68,68,0.1)", color: "var(--error)", fontSize: "0.875rem" }}>
-            {error}
+            {error || translateError}
+          </div>
+        )}
+
+        {viewMode === "preview" && lang === "ko" && translation && !translating && (
+          <div style={{ padding: "0.375rem 1rem", backgroundColor: "var(--card-elevated)", color: "var(--text-muted)", fontSize: "0.75rem", borderBottom: "1px solid var(--border)" }}>
+            기계 번역본입니다 — 파일에는 저장되지 않습니다.
+            {translation.source !== content && " 원문이 수정돼서 이전 번역입니다. 다시 '한'을 누르면 새로 번역합니다."}
           </div>
         )}
 
@@ -262,9 +389,16 @@ function EditorModal({ workspace, filePath, fileName, onClose }: EditorModalProp
             />
           ) : (
             <div style={{ height: "100%", overflow: "auto", padding: "1.5rem" }}>
-              <pre style={{ color: "var(--text-primary)", whiteSpace: "pre-wrap", fontFamily: "monospace", fontSize: "0.875rem" }}>
-                {content}
-              </pre>
+              {translating ? (
+                <div style={{ display: "flex", alignItems: "center", gap: "0.5rem", color: "var(--text-muted)", fontSize: "0.875rem" }}>
+                  <Loader2 className="w-4 h-4 animate-spin" style={{ color: "var(--accent)" }} />
+                  번역 중… (긴 문서는 수십 초 걸릴 수 있습니다)
+                </div>
+              ) : (
+                <pre style={{ color: "var(--text-primary)", whiteSpace: "pre-wrap", fontFamily: "monospace", fontSize: "0.875rem" }}>
+                  {lang === "ko" && translation ? translation.text : content}
+                </pre>
+              )}
             </div>
           )}
         </div>
@@ -274,7 +408,7 @@ function EditorModal({ workspace, filePath, fileName, onClose }: EditorModalProp
 }
 
 // ─── Main FileBrowser Component ────────────────────────────────────────────────
-export function FileBrowser({ workspace, path, onNavigate, viewMode = "list" }: FileBrowserProps) {
+export function FileBrowser({ workspace, path, onNavigate, viewMode = "list", rootPath }: FileBrowserProps) {
   const [items, setItems] = useState<FileEntry[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -315,6 +449,55 @@ export function FileBrowser({ workspace, path, onNavigate, viewMode = "list" }: 
   useEffect(() => {
     loadItems();
   }, [loadItems]);
+
+  // ── Folder search ──────────────────────────────────────────────────────────
+  const [searchQuery, setSearchQuery] = useState("");
+  const [searchMode, setSearchMode] = useState<"name" | "content">("name");
+  const [searchResults, setSearchResults] = useState<SearchResponse | null>(null);
+  const [searching, setSearching] = useState(false);
+  const [searchError, setSearchError] = useState<string | null>(null);
+
+  // A search belongs to the folder it was run in.
+  useEffect(() => {
+    setSearchResults(null);
+    setSearchError(null);
+  }, [workspace, path]);
+
+  const runSearch = async () => {
+    const q = searchQuery.trim();
+    if (!q) return;
+    setSearching(true);
+    setSearchError(null);
+    try {
+      const params = new URLSearchParams({ workspace, path, q, mode: searchMode });
+      const res = await fetch(`/api/files/search?${params}`);
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.error || "Search failed");
+      setSearchResults({ ...data, query: q, mode: searchMode });
+    } catch (e) {
+      setSearchError(e instanceof Error ? e.message : "Search failed");
+      setSearchResults(null);
+    } finally {
+      setSearching(false);
+    }
+  };
+
+  const clearSearch = () => {
+    setSearchResults(null);
+    setSearchError(null);
+  };
+
+  const openSearchHit = (hit: SearchHit) => {
+    if (hit.type === "folder") {
+      onNavigate(hit.path);
+    } else if (isEditable(hit.name)) {
+      setEditorFile({ workspace, path: hit.path, name: hit.name });
+    } else {
+      setPreviewFile({ workspace, path: hit.path, name: hit.name });
+    }
+  };
+
+  const relToCurrent = (p: string) => (path && p.startsWith(`${path}/`) ? p.slice(path.length + 1) : p);
 
   const handleItemClick = (item: FileEntry) => {
     if (item.type === "folder") {
@@ -552,6 +735,54 @@ export function FileBrowser({ workspace, path, onNavigate, viewMode = "list" }: 
           <FilePlus className="w-3.5 h-3.5" /> New File
         </button>
 
+        {/* Folder search */}
+        <form
+          onSubmit={(e) => { e.preventDefault(); runSearch(); }}
+          style={{ display: "flex", alignItems: "center", gap: "0.375rem", marginLeft: "auto", flexWrap: "wrap" }}
+        >
+          <div style={{
+            display: "flex", alignItems: "center", gap: "0.375rem",
+            padding: "0.25rem 0.5rem", borderRadius: "0.5rem",
+            border: "1px solid var(--border)", backgroundColor: "var(--card-elevated)",
+          }}>
+            <Search className="w-3.5 h-3.5" style={{ color: "var(--text-muted)", flexShrink: 0 }} />
+            <input
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              onKeyDown={(e) => { if (e.key === "Escape") { setSearchQuery(""); clearSearch(); } }}
+              placeholder="이 폴더에서 검색"
+              style={{ width: "11rem", background: "transparent", border: "none", outline: "none", color: "var(--text-primary)", fontSize: "0.8rem" }}
+            />
+          </div>
+          <select
+            value={searchMode}
+            onChange={(e) => setSearchMode(e.target.value as "name" | "content")}
+            title="검색 대상"
+            style={{
+              padding: "0.375rem 0.5rem", borderRadius: "0.5rem",
+              border: "1px solid var(--border)", backgroundColor: "var(--card-elevated)",
+              color: "var(--text-secondary)", fontSize: "0.8rem", cursor: "pointer",
+            }}
+          >
+            <option value="name">파일명</option>
+            <option value="content">파일명 + 내용</option>
+          </select>
+          <button
+            type="submit"
+            disabled={searching || !searchQuery.trim()}
+            style={{
+              display: "flex", alignItems: "center", gap: "0.375rem",
+              padding: "0.375rem 0.75rem", borderRadius: "0.5rem",
+              backgroundColor: "var(--accent)", color: "#000",
+              border: "none", cursor: searching ? "not-allowed" : "pointer", fontSize: "0.8rem",
+              opacity: searching || !searchQuery.trim() ? 0.6 : 1,
+            }}
+          >
+            {searching && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
+            검색
+          </button>
+        </form>
+
         <button
           onClick={loadItems}
           title="Refresh"
@@ -559,7 +790,7 @@ export function FileBrowser({ workspace, path, onNavigate, viewMode = "list" }: 
             display: "flex", alignItems: "center",
             padding: "0.375rem", borderRadius: "0.5rem",
             backgroundColor: "transparent", color: "var(--text-muted)",
-            border: "none", cursor: "pointer", marginLeft: "auto",
+            border: "none", cursor: "pointer",
           }}
         >
           <RefreshCw className="w-3.5 h-3.5" />
@@ -613,7 +844,75 @@ export function FileBrowser({ workspace, path, onNavigate, viewMode = "list" }: 
           minHeight: "100px",
         }}
       >
-        {items.length === 0 && !dragging && (
+        {searchError && (
+          <div style={{ padding: "0.5rem 1rem", backgroundColor: "rgba(239,68,68,0.1)", color: "var(--error)", fontSize: "0.85rem" }}>
+            {searchError}
+          </div>
+        )}
+
+        {/* Search results */}
+        {searchResults && !dragging && (
+          <div>
+            <div style={{
+              display: "flex", alignItems: "center", gap: "0.5rem",
+              padding: "0.5rem 1rem", borderBottom: "1px solid var(--border)",
+              fontSize: "0.8rem", color: "var(--text-secondary)", backgroundColor: "var(--background)",
+            }}>
+              <span style={{ flex: 1, minWidth: 0 }}>
+                <strong style={{ color: "var(--text-primary)" }}>&lsquo;{searchResults.query}&rsquo;</strong>
+                {" "}{searchResults.mode === "content" ? "파일명 + 내용" : "파일명"} 검색 결과 {searchResults.results.length}건
+                {searchResults.truncated && ` (상위 ${searchResults.limit}건까지만 표시 — 검색어를 좁혀보세요)`}
+                {searchResults.timedOut && " (시간 초과로 일부만 검색됨)"}
+              </span>
+              <button
+                onClick={clearSearch}
+                title="검색 닫기"
+                style={{ display: "flex", alignItems: "center", gap: "0.25rem", padding: "0.25rem 0.5rem", borderRadius: "0.375rem", background: "var(--card-elevated)", color: "var(--text-secondary)", border: "none", cursor: "pointer", fontSize: "0.75rem" }}
+              >
+                <X className="w-3.5 h-3.5" /> 닫기
+              </button>
+            </div>
+
+            {searchResults.results.length === 0 ? (
+              <div className="flex flex-col items-center justify-center py-12" style={{ color: "var(--text-secondary)" }}>
+                <Search className="w-12 h-12 mb-4 opacity-50" />
+                <p>일치하는 항목이 없습니다</p>
+              </div>
+            ) : (
+              searchResults.results.map((hit) => {
+                const Icon = getFileIcon(hit.name, hit.type);
+                return (
+                  <div
+                    key={hit.path}
+                    onClick={() => openSearchHit(hit)}
+                    className="cursor-pointer"
+                    style={{ padding: "0.5rem 1rem", borderBottom: "1px solid var(--border)" }}
+                    onMouseEnter={(e) => { e.currentTarget.style.backgroundColor = "var(--background)"; }}
+                    onMouseLeave={(e) => { e.currentTarget.style.backgroundColor = "transparent"; }}
+                  >
+                    <div style={{ display: "flex", alignItems: "center", gap: "0.5rem", minWidth: 0 }}>
+                      <Icon className="w-4 h-4 shrink-0" style={{ color: getFileColor(hit.name, hit.type) }} />
+                      <span style={{ color: "var(--text-primary)", fontSize: "0.875rem", wordBreak: "break-all" }}>
+                        {highlight(relToCurrent(hit.path), searchResults.query)}
+                      </span>
+                    </div>
+                    {hit.matches.map((m) => (
+                      <div
+                        key={m.line}
+                        style={{ display: "flex", gap: "0.5rem", marginTop: "0.25rem", paddingLeft: "1.5rem", fontFamily: "monospace", fontSize: "0.75rem", color: "var(--text-secondary)" }}
+                      >
+                        <span style={{ color: "var(--text-muted)", minWidth: "2.5rem", textAlign: "right", flexShrink: 0 }}>{m.line}</span>
+                        <span style={{ whiteSpace: "pre-wrap", wordBreak: "break-all" }}>{highlight(m.text, searchResults.query)}</span>
+                      </div>
+                    ))}
+                  </div>
+                );
+              })
+            )}
+          </div>
+        )}
+
+        {!searchResults && items.length === 0 && !dragging && (
           <div className="flex flex-col items-center justify-center py-12" style={{ color: "var(--text-secondary)" }}>
             <FolderOpen className="w-16 h-16 mb-4 opacity-50" />
             <p>This folder is empty</p>
@@ -629,7 +928,7 @@ export function FileBrowser({ workspace, path, onNavigate, viewMode = "list" }: 
         )}
 
         {/* List View */}
-        {viewMode === "list" && items.length > 0 && !dragging && (
+        {!searchResults && viewMode === "list" && items.length > 0 && !dragging && (
           <div className="rounded-xl overflow-hidden" style={{ backgroundColor: "var(--card)" }}>
             <div
               className="hidden md:grid grid-cols-12 gap-4 px-4 md:px-6 py-2 md:py-3 text-xs md:text-sm font-medium"
@@ -721,7 +1020,7 @@ export function FileBrowser({ workspace, path, onNavigate, viewMode = "list" }: 
         )}
 
         {/* Grid View */}
-        {viewMode === "grid" && items.length > 0 && !dragging && (
+        {!searchResults && viewMode === "grid" && items.length > 0 && !dragging && (
           <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-2 md:gap-4 p-4">
             {items.map((item) => {
               const Icon = getFileIcon(item.name, item.type);
@@ -888,6 +1187,7 @@ export function FileBrowser({ workspace, path, onNavigate, viewMode = "list" }: 
           workspace={previewFile.workspace}
           path={previewFile.path}
           name={previewFile.name}
+          fullPath={joinFullPath(rootPath, previewFile.path)}
           onClose={() => setPreviewFile(null)}
         />
       )}
@@ -898,6 +1198,7 @@ export function FileBrowser({ workspace, path, onNavigate, viewMode = "list" }: 
           workspace={editorFile.workspace}
           filePath={editorFile.path}
           fileName={editorFile.name}
+          fullPath={joinFullPath(rootPath, editorFile.path)}
           onClose={() => { setEditorFile(null); loadItems(); }}
         />
       )}

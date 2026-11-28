@@ -235,6 +235,7 @@ export default function FilesPage() {
                   path={currentPath}
                   onNavigate={setCurrentPath}
                   viewMode={viewMode}
+                  rootPath={selectedWorkspaceData.path}
                 />
               </div>
             </>
