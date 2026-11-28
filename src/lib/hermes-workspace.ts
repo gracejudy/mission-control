@@ -22,6 +22,8 @@ const PROFILES_DIR = path.join(HERMES_DIR, "profiles");
 const BRAIN_DIR = process.env.BRAIN_DIR || path.join(os.homedir(), "brain");
 const CLAUDE_DIR = process.env.CLAUDE_CONFIG_DIR || path.join(os.homedir(), ".claude");
 const DEV_DIR = process.env.DEV_DIR || path.join(os.homedir(), "dev");
+const RP_CHARACTER_LAB_DATA_DIR = process.env.RP_CHARACTER_LAB_DATA_DIR
+  || path.join(os.homedir(), ".local", "share", "rp-character-lab");
 
 export interface HermesWorkspace {
   id: string;
@@ -88,8 +90,9 @@ export function listWorkspaces(): HermesWorkspace[] {
 
 /**
  * Workspaces for the general file browser: every Hermes profile plus ~/dev,
- * ~/brain, and ~/.claude (separate, non-Hermes stores — not memory profiles, so
- * they're excluded from the Memory page's workspace list).
+ * ~/brain, ~/.claude, and RP Character Lab's local data directory (separate,
+ * non-Hermes stores — not memory profiles, so they're excluded from the Memory
+ * page's workspace list).
  */
 export function listBrowseWorkspaces(): HermesWorkspace[] {
   const workspaces = listWorkspaces();
@@ -101,6 +104,14 @@ export function listBrowseWorkspaces(): HermesWorkspace[] {
   }
   if (fs.existsSync(CLAUDE_DIR)) {
     workspaces.push({ id: "claude", name: "claude", emoji: "📁", path: CLAUDE_DIR, iconUrl: "/claude.svg" });
+  }
+  if (fs.existsSync(RP_CHARACTER_LAB_DATA_DIR)) {
+    workspaces.push({
+      id: "rp-character-lab-data",
+      name: "RP Character Lab Data",
+      emoji: "🎭",
+      path: RP_CHARACTER_LAB_DATA_DIR,
+    });
   }
   return workspaces;
 }

@@ -59,7 +59,7 @@ export default function FilesPage() {
           File Browser
         </h1>
         <p style={{ fontFamily: "var(--font-body)", fontSize: "13px", color: "var(--text-secondary)" }}>
-          ~/dev, Hermes 프로필(default·프로필별), ~/brain 워크스페이스의 파일을 탐색·업로드·편집합니다
+          ~/dev, Hermes 프로필, ~/brain, RP Character Lab 데이터의 파일을 탐색·업로드·편집합니다
         </p>
       </div>
 
