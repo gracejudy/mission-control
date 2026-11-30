@@ -26,6 +26,7 @@ import {
   MoreVertical,
   Pencil,
   Search,
+  EyeOff,
 } from "lucide-react";
 import { FilePreview } from "./FilePreview";
 
@@ -427,11 +428,29 @@ export function FileBrowser({ workspace, path, onNavigate, viewMode = "list", ro
   const [renaming, setRenaming] = useState(false);
   const [renameError, setRenameError] = useState<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const [showHidden, setShowHidden] = useState(false);
+
+  // Restore the toggle after mount (avoids SSR hydration mismatch)
+  useEffect(() => {
+    try {
+      setShowHidden(localStorage.getItem("fileBrowser.showHidden") === "1");
+    } catch {}
+  }, []);
+
+  const toggleShowHidden = () => {
+    setShowHidden((prev) => {
+      const next = !prev;
+      try {
+        localStorage.setItem("fileBrowser.showHidden", next ? "1" : "0");
+      } catch {}
+      return next;
+    });
+  };
 
   const loadItems = useCallback(() => {
     setLoading(true);
     setError(null);
-    fetch(`/api/browse?workspace=${encodeURIComponent(workspace)}&path=${encodeURIComponent(path)}`)
+    fetch(`/api/browse?workspace=${encodeURIComponent(workspace)}&path=${encodeURIComponent(path)}${showHidden ? "&showHidden=true" : ""}`)
       .then((res) => {
         if (!res.ok) throw new Error("Failed to load directory");
         return res.json();
@@ -444,7 +463,7 @@ export function FileBrowser({ workspace, path, onNavigate, viewMode = "list", ro
         setError(err.message);
         setLoading(false);
       });
-  }, [workspace, path]);
+  }, [workspace, path, showHidden]);
 
   useEffect(() => {
     loadItems();
@@ -733,6 +752,25 @@ export function FileBrowser({ workspace, path, onNavigate, viewMode = "list", ro
           }}
         >
           <FilePlus className="w-3.5 h-3.5" /> New File
+        </button>
+
+        {/* Show hidden files toggle */}
+        <button
+          onClick={toggleShowHidden}
+          title={showHidden ? "숨김 파일 숨기기" : "숨김 파일 표시"}
+          aria-pressed={showHidden}
+          style={{
+            display: "flex", alignItems: "center", gap: "0.375rem",
+            padding: "0.375rem 0.75rem", borderRadius: "0.5rem",
+            backgroundColor: showHidden ? "var(--accent)" : "var(--card-elevated)",
+            color: showHidden ? "#000" : "var(--text-secondary)",
+            border: "1px solid var(--border)", cursor: "pointer", fontSize: "0.8rem",
+          }}
+        >
+          <span key={showHidden ? "on" : "off"} style={{ display: "inline-flex" }}>
+            {showHidden ? <Eye className="w-3.5 h-3.5" /> : <EyeOff className="w-3.5 h-3.5" />}
+          </span>
+          <span translate="no">숨김 파일</span>
         </button>
 
         {/* Folder search */}

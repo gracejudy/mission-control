@@ -17,6 +17,7 @@ export async function GET(request: NextRequest) {
     const relativePath = searchParams.get("path") || "";
     const fileContent = searchParams.get("content") === "true";
     const rawMode = searchParams.get("raw") === "true";
+    const showHidden = searchParams.get("showHidden") === "true";
 
     const BASE_PATH = resolveWorkspacePath(workspace);
     if (!BASE_PATH) {
@@ -87,7 +88,7 @@ export async function GET(request: NextRequest) {
       
       const items: FileEntry[] = await Promise.all(
         entries
-          .filter((entry) => !entry.name.startsWith(".")) // Hide hidden files
+          .filter((entry) => showHidden || !entry.name.startsWith(".")) // Hide dotfiles unless toggled on
           .map(async (entry) => {
             const entryPath = path.join(fullPath, entry.name);
             const entryStats = await fs.stat(entryPath).catch(() => null);
