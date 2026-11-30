@@ -141,7 +141,7 @@ function BacklogItemRow({ item }: { item: BacklogItem }) {
 
 // ── 프로젝트 카드 ─────────────────────────────────────────────────────────
 
-function BacklogProjectCard({ project, items }: { project: BacklogProject; items: BacklogItem[] }) {
+export function BacklogProjectCard({ project, items }: { project: BacklogProject; items: BacklogItem[] }) {
   const [showAuto, setShowAuto] = useState(false);
   const status = statusMeta(project.status);
   const mainItems = sortItems(items.filter((i) => !i.auto));

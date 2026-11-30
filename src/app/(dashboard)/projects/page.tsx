@@ -8,6 +8,7 @@ import { ProjectScriptModal } from "@/components/ProjectScriptModal";
 import { AddProjectModal } from "@/components/AddProjectModal";
 import { CollapsibleSection } from "@/components/CollapsibleSection";
 import { ProjectDataSection } from "@/components/ProjectDataSection";
+import { ProjectBacklogSection } from "@/components/ProjectBacklogSection";
 import type { ProjectScriptsRegistry } from "@/lib/project-scripts";
 
 const BACKLOG_TAB = "__backlog__";
@@ -65,7 +66,9 @@ export default function ProjectsPage() {
   const activeScripts = activeProject ? (registry.scripts[activeProject.id] ?? []) : [];
 
   return (
-    <div style={{ display: "flex", flexDirection: "column", height: "100%" }}>
+    // translate="no": 브라우저 번역기가 글자 노드를 <font>로 바꿔치기하면 React 갱신이
+    // insertBefore NotFoundError로 죽는다(2026-11-30, Chrome 번역이 켜진 상태에서 확인).
+    <div translate="no" className="notranslate" style={{ display: "flex", flexDirection: "column", height: "100%" }}>
       {/* Header */}
       <div
         className="page-header"
@@ -90,7 +93,7 @@ export default function ProjectsPage() {
             style={{
               display: "flex", alignItems: "center", gap: "6px", padding: "8px 14px",
               borderRadius: "8px", backgroundColor: "var(--card-elevated, var(--card))",
-              border: "1px solid var(--border)", color: "var(--text-secondary)",
+              border: "1px solid var(--border)", color: "var(--text-primary)",
               cursor: loading ? "not-allowed" : "pointer", fontSize: "13px", fontWeight: 500,
               opacity: loading ? 0.6 : 1,
             }}
@@ -119,7 +122,7 @@ export default function ProjectsPage() {
             onClick={() => setAddProjectOpen(true)}
             title="새 프로젝트 등록"
             style={{
-              padding: "10px 16px", fontSize: "13px", fontWeight: 500, color: "var(--text-muted)",
+              padding: "10px 16px", fontSize: "13px", fontWeight: 500, color: "var(--text-secondary)",
               backgroundColor: "transparent", border: "1px dashed var(--border)", borderRadius: "8px 8px 0 0",
               cursor: "pointer", position: "relative", bottom: "-1px", marginRight: "4px",
               display: "flex", alignItems: "center", gap: "4px",
@@ -159,7 +162,7 @@ export default function ProjectsPage() {
                     {activeProject.label}
                   </h2>
                 </div>
-                <code style={{ fontSize: "11px", color: "var(--text-muted)", fontFamily: "var(--font-mono)" }}>
+                <code style={{ fontSize: "11px", color: "var(--text-secondary)", fontFamily: "var(--font-mono)" }}>
                   {activeProject.cwd}
                 </code>
               </div>
@@ -170,7 +173,7 @@ export default function ProjectsPage() {
                   className="flex items-center gap-1.5 text-xs"
                   style={{
                     padding: "0.5rem 0.75rem", borderRadius: "0.5rem", backgroundColor: "transparent",
-                    color: "var(--text-muted)", border: "1px solid var(--border)", cursor: "pointer",
+                    color: "var(--text-secondary)", border: "1px solid var(--border)", cursor: "pointer",
                   }}
                 >
                   <Trash2 className="w-3.5 h-3.5" />
@@ -186,10 +189,10 @@ export default function ProjectsPage() {
                   marginBottom: "20px", display: "flex", alignItems: "center", gap: "12px",
                 }}
               >
-                <span>&quot;{activeProject.label}&quot; 탭과 등록된 스크립트 {activeScripts.length}개를 모두 삭제할까요?</span>
+                <span>&quot;{activeProject.label}&quot; 탭과 등록된 관리 스크립트 {activeScripts.length}개를 모두 삭제할까요?</span>
                 <button
                   onClick={() => setDeleteProjectConfirm(false)}
-                  style={{ marginLeft: "auto", background: "none", border: "none", color: "var(--text-muted)", cursor: "pointer" }}
+                  style={{ marginLeft: "auto", background: "none", border: "none", color: "var(--text-secondary)", cursor: "pointer" }}
                 >
                   취소
                 </button>
@@ -202,54 +205,54 @@ export default function ProjectsPage() {
               </div>
             )}
 
-            {/* 상단: 프로젝트별 데이터 뷰 */}
-            <ProjectDataSection projectId={activeProject.id} />
-
-            {/* 하단: 스크립트 실행 카드 (모든 프로젝트 공통 구조) */}
-            <CollapsibleSection
-              key={`scripts-${activeProject.id}`}
-              title="스크립트"
-              defaultOpen={activeScripts.length > 0}
-              badge={
-                <span style={{ fontSize: "11px", color: "var(--text-muted)" }}>{activeScripts.length}개</span>
-              }
-              action={
-                <button
-                  onClick={() => setAddScriptOpen(true)}
-                  className="flex items-center gap-1.5 text-xs md:text-sm"
-                  style={{
-                    padding: "0.4rem 0.8rem", borderRadius: "0.5rem", backgroundColor: "var(--accent)",
-                    color: "#000", border: "none", cursor: "pointer", fontWeight: 600,
-                  }}
-                >
-                  <Plus className="w-4 h-4" />
-                  스크립트 추가
-                </button>
-              }
-            >
-              {activeScripts.length === 0 ? (
-                <div style={{ textAlign: "center", padding: "3rem 0" }}>
-                  <Terminal className="w-8 h-8 mx-auto mb-4" style={{ color: "var(--text-muted)" }} />
-                  <h3 style={{ fontSize: "1.05rem", fontWeight: 500, color: "var(--text-primary)", marginBottom: "0.5rem" }}>
-                    등록된 스크립트가 없습니다
-                  </h3>
-                  <p style={{ color: "var(--text-secondary)", fontSize: "0.85rem" }}>
-                    &quot;스크립트 추가&quot;로 이 프로젝트에서 실행 가능한 스크립트를 카드로 등록하세요
-                  </p>
-                </div>
-              ) : (
-                <div className="grid grid-cols-1 lg:grid-cols-2 gap-3 md:gap-4">
-                  {activeScripts.map((script) => (
-                    <ProjectScriptCard
-                      key={script.id}
-                      projectId={activeProject.id}
-                      script={script}
-                      onDelete={(scriptId) => handleDeleteScript(activeProject.id, scriptId)}
-                    />
-                  ))}
-                </div>
-              )}
-            </CollapsibleSection>
+            {/* 섹션 순서: 최근 이슈 → 관리 스크립트 → 백로그 → 프로젝트별 표시 섹션 */}
+            <ProjectDataSection key={activeProject.id} projectId={activeProject.id}>
+              <CollapsibleSection
+                key={`scripts-${activeProject.id}`}
+                title="관리 스크립트"
+                defaultOpen={activeScripts.length > 0}
+                badge={
+                  <span style={{ fontSize: "11px", color: "var(--text-secondary)" }}>{activeScripts.length}개</span>
+                }
+                action={
+                  <button
+                    onClick={() => setAddScriptOpen(true)}
+                    className="flex items-center gap-1.5 text-xs md:text-sm"
+                    style={{
+                      padding: "0.4rem 0.8rem", borderRadius: "0.5rem", backgroundColor: "var(--accent)",
+                      color: "#000", border: "none", cursor: "pointer", fontWeight: 600,
+                    }}
+                  >
+                    <Plus className="w-4 h-4" />
+                    관리 스크립트 추가
+                  </button>
+                }
+              >
+                {activeScripts.length === 0 ? (
+                  <div style={{ textAlign: "center", padding: "3rem 0" }}>
+                    <Terminal className="w-8 h-8 mx-auto mb-4" style={{ color: "var(--text-secondary)" }} />
+                    <h3 style={{ fontSize: "1.05rem", fontWeight: 500, color: "var(--text-primary)", marginBottom: "0.5rem" }}>
+                      등록된 관리 스크립트가 없습니다
+                    </h3>
+                    <p style={{ color: "var(--text-primary)", fontSize: "0.85rem" }}>
+                      &quot;관리 스크립트 추가&quot;로 이 프로젝트에서 실행 가능한 스크립트를 카드로 등록하세요
+                    </p>
+                  </div>
+                ) : (
+                  <div className="grid grid-cols-1 lg:grid-cols-2 gap-3 md:gap-4">
+                    {activeScripts.map((script) => (
+                      <ProjectScriptCard
+                        key={script.id}
+                        projectId={activeProject.id}
+                        script={script}
+                        onDelete={(scriptId) => handleDeleteScript(activeProject.id, scriptId)}
+                      />
+                    ))}
+                  </div>
+                )}
+              </CollapsibleSection>
+              <ProjectBacklogSection projectLabel={activeProject.label} />
+            </ProjectDataSection>
           </div>
         )}
       </main>
@@ -284,7 +287,7 @@ function TabButton({ label, active, onClick }: { label: string; active: boolean;
       onClick={onClick}
       style={{
         padding: "10px 20px", fontSize: "13px", fontWeight: active ? 700 : 500,
-        color: active ? "var(--text-primary)" : "var(--text-muted)",
+        color: active ? "var(--text-primary)" : "var(--text-secondary)",
         backgroundColor: active ? "var(--bg)" : "var(--card)",
         border: "1px solid var(--border)",
         borderBottom: active ? "1px solid var(--bg)" : "1px solid var(--border)",

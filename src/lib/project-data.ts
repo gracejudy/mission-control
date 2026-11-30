@@ -8,6 +8,7 @@
  * 같은 projectId로 렌더링 컴포넌트를 등록한다.
  */
 import { getCoupangDemandData } from "./coupang-demand-data";
+import { getCdpIncidentsData } from "./cdp-incidents-data";
 
 export interface ProjectDataPayload {
   available: boolean;
@@ -17,6 +18,7 @@ export interface ProjectDataPayload {
 
 const PROJECT_DATA_PROVIDERS: Record<string, () => ProjectDataPayload> = {
   "coupang-lister": getCoupangDemandData,
+  "cdp-session-manager": getCdpIncidentsData,
 };
 
 export function getProjectData(projectId: string): ProjectDataPayload {

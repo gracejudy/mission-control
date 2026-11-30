@@ -119,12 +119,12 @@ export function ProjectScriptModal({ isOpen, projectId, onClose, onCreated }: Pr
           style={{ backgroundColor: "var(--card)", borderBottom: "1px solid var(--border)" }}
         >
           <h2 className="text-xl font-semibold" style={{ color: "var(--text-primary)" }}>
-            ➕ 스크립트 등록
+            ➕ 관리 스크립트 등록
           </h2>
           <button
             onClick={onClose}
             className="p-2 rounded-lg"
-            style={{ color: "var(--text-muted)", background: "none", border: "none", cursor: "pointer" }}
+            style={{ color: "var(--text-secondary)", background: "none", border: "none", cursor: "pointer" }}
           >
             <X className="w-5 h-5" />
           </button>
@@ -132,7 +132,7 @@ export function ProjectScriptModal({ isOpen, projectId, onClose, onCreated }: Pr
 
         <form onSubmit={handleSubmit} className="p-6 space-y-5">
           <div>
-            <label className="block text-sm font-medium mb-1.5" style={{ color: "var(--text-secondary)" }}>
+            <label className="block text-sm font-medium mb-1.5" style={{ color: "var(--text-primary)" }}>
               카드 이름 *
             </label>
             <input
@@ -149,7 +149,7 @@ export function ProjectScriptModal({ isOpen, projectId, onClose, onCreated }: Pr
           </div>
 
           <div>
-            <label className="block text-sm font-medium mb-1.5" style={{ color: "var(--text-secondary)" }}>
+            <label className="block text-sm font-medium mb-1.5" style={{ color: "var(--text-primary)" }}>
               설명
             </label>
             <textarea
@@ -167,7 +167,7 @@ export function ProjectScriptModal({ isOpen, projectId, onClose, onCreated }: Pr
 
           <div className="flex gap-3">
             <div style={{ width: "6rem" }}>
-              <label className="block text-sm font-medium mb-1.5" style={{ color: "var(--text-secondary)" }}>
+              <label className="block text-sm font-medium mb-1.5" style={{ color: "var(--text-primary)" }}>
                 커맨드
               </label>
               <input
@@ -183,7 +183,7 @@ export function ProjectScriptModal({ isOpen, projectId, onClose, onCreated }: Pr
               />
             </div>
             <div className="flex-1">
-              <label className="block text-sm font-medium mb-1.5" style={{ color: "var(--text-secondary)" }}>
+              <label className="block text-sm font-medium mb-1.5" style={{ color: "var(--text-primary)" }}>
                 실행 파일 경로 + 고정 인자 *
               </label>
               <input
@@ -201,7 +201,7 @@ export function ProjectScriptModal({ isOpen, projectId, onClose, onCreated }: Pr
             </div>
           </div>
 
-          <label className="flex items-center gap-2 text-sm" style={{ color: "var(--text-secondary)" }}>
+          <label className="flex items-center gap-2 text-sm" style={{ color: "var(--text-primary)" }}>
             <input
               type="checkbox"
               checked={confirmBeforeRun}
@@ -214,7 +214,7 @@ export function ProjectScriptModal({ isOpen, projectId, onClose, onCreated }: Pr
           {/* Params builder */}
           <div>
             <div className="flex items-center justify-between mb-2">
-              <label className="text-sm font-medium" style={{ color: "var(--text-secondary)" }}>
+              <label className="text-sm font-medium" style={{ color: "var(--text-primary)" }}>
                 파라미터
               </label>
               <button
@@ -233,7 +233,7 @@ export function ProjectScriptModal({ isOpen, projectId, onClose, onCreated }: Pr
             </div>
 
             {params.length === 0 && (
-              <p className="text-xs" style={{ color: "var(--text-muted)" }}>
+              <p className="text-xs" style={{ color: "var(--text-secondary)" }}>
                 파라미터 없이 고정 커맨드로만 실행하려면 비워두세요.
               </p>
             )}
@@ -294,7 +294,7 @@ export function ProjectScriptModal({ isOpen, projectId, onClose, onCreated }: Pr
                         value={p.defaultValue}
                         onChange={(e) => updateParam(idx, { defaultValue: e.target.value })}
                         placeholder="기본값 (선택)"
-                        style={{ flex: "1 1 120px", padding: "0.4rem 0.6rem", borderRadius: "0.4rem", border: "1px solid var(--border)", backgroundColor: "var(--card)", color: "var(--text-secondary)", fontSize: "0.7rem", outline: "none" }}
+                        style={{ flex: "1 1 120px", padding: "0.4rem 0.6rem", borderRadius: "0.4rem", border: "1px solid var(--border)", backgroundColor: "var(--card)", color: "var(--text-primary)", fontSize: "0.7rem", outline: "none" }}
                       />
                     )}
                     {p.type === "select" && (
@@ -303,7 +303,7 @@ export function ProjectScriptModal({ isOpen, projectId, onClose, onCreated }: Pr
                         value={p.options}
                         onChange={(e) => updateParam(idx, { options: e.target.value })}
                         placeholder="선택지 (콤마구분: ALL,ANSWERED,NOANSWER)"
-                        style={{ flex: "2 1 200px", padding: "0.4rem 0.6rem", borderRadius: "0.4rem", border: "1px solid var(--border)", backgroundColor: "var(--card)", color: "var(--text-secondary)", fontSize: "0.7rem", outline: "none" }}
+                        style={{ flex: "2 1 200px", padding: "0.4rem 0.6rem", borderRadius: "0.4rem", border: "1px solid var(--border)", backgroundColor: "var(--card)", color: "var(--text-primary)", fontSize: "0.7rem", outline: "none" }}
                       />
                     )}
                   </div>
@@ -322,7 +322,7 @@ export function ProjectScriptModal({ isOpen, projectId, onClose, onCreated }: Pr
             <button
               type="button"
               onClick={onClose}
-              style={{ padding: "0.5rem 1.25rem", borderRadius: "0.5rem", background: "none", border: "none", cursor: "pointer", color: "var(--text-muted)" }}
+              style={{ padding: "0.5rem 1.25rem", borderRadius: "0.5rem", background: "none", border: "none", cursor: "pointer", color: "var(--text-secondary)" }}
             >
               취소
             </button>
